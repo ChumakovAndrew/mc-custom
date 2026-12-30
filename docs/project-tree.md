@@ -118,6 +118,47 @@ The final make -j4, make check -j4 and git diff --check succeeded. Check is
 missing, so the configured build skipped C unit tests. The translation
 Makefile still reports duplicate update-po recipes.
 
+## Increment 2 · Directional key bindings · Approved
+
+The project tree used only the tree keymap and lacked actions for Left and
+Right. A user with h, j, k and l bound in [panel] had to duplicate those
+bindings. The regular listing also requires navigate_with_arrows for
+horizontal keys to enter and leave directories in single-column mode.
+
+Review project_tree_lookup_key in src/filemanager/projecttree.c first.
+It looks up the tree command, keeps the minus shortcut for an unbound key,
+then accepts Up, Down, Left and Right from the panel map. Review CK_Left
+in project_tree_command and move_right next. They use the existing expansion
+state and parent lookup. A second Right enters a branch only when the next
+visible row has greater depth. Right on a file, an empty expanded folder
+or ../ keeps the cursor in place. The lookup adds one panel map scan for
+unassigned keys. It adds no file reads while moving through visible rows.
+doc/man/mc.1.in describes the controls and keymap precedence.
+
+The local profile setting navigate_with_arrows=true enables h/l and the
+physical arrow keys in the listing. This machine-specific setting is outside
+the repository. Existing panel bindings supply hjkl. A user can override them
+in [tree]. Listing arrow navigation depends on MC's listing layout and an
+empty command line.
+
+### Verification
+
+- make -j4 passed. The build reported the existing duplicate update-po recipe
+  and configure warnings for Check, libgpm and ext2fs.
+- make check -j4 exited successfully. C unit tests were disabled because
+  the Check library was unavailable. git diff --check passed.
+- A tmux run with temporary copies of the active ini and keymap verified
+  j/k, h/l and arrow keys in File listing and Project tree. Expand a branch
+  with l, press l again to select its first child, use h to return to the
+  parent and h again to collapse it. Check an empty folder followed by a
+  sibling, a regular file, a collapsed root, ../, Enter and minus.
+- Two initial runs failed to detect the highlight on the first visible row.
+  The terminal capture carried reverse video across a line break. After
+  tracking that state, the complete run passed in three profiles, including
+  a reversed [tree] mapping and a [panel] profile with wasd and Edit=e.
+  The tree honored the reversed keys and inherited only the directional
+  bindings from the remapped panel.
+
 ## Limits
 
 Directory reads and metadata checks run synchronously for the requested level.

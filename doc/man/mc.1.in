@@ -926,7 +926,10 @@ feature. See the section about it for more information.
 .B "Project tree"
 The current directory becomes the root of a tree of directories and files.
 A trailing slash marks directories and an asterisk marks executable files.
-Use the arrow keys to move up and down. Press Enter to expand or collapse
+Up and Down move the cursor. Left collapses an expanded directory or moves
+to the parent. Right expands a directory or selects its first visible child.
+For these four commands, keys unassigned in [tree] inherit their bindings
+from [panel]. Press Enter to expand or collapse
 a directory or to open a file in the internal editor. Press
 .B \-
 or open the ../ entry to move the root to its parent and select the previous root.

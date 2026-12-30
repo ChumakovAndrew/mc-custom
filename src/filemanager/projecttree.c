@@ -367,6 +367,32 @@ draw_project_tree (WProjectTree *tree)
     }
 }
 
+static void
+move_right (WProjectTree *tree)
+{
+    const project_entry_t *entry = g_sequence_get (tree->selected);
+    GSequenceIter *next;
+    const project_entry_t *child;
+
+    // The optional ../ row changes the root only on Enter.
+    if (!entry->directory || (entry->depth == 0 && entry != tree->root))
+        return;
+
+    if (!entry->expanded)
+    {
+        toggle_entry (tree);
+        return;
+    }
+
+    next = g_sequence_iter_next (tree->selected);
+    if (g_sequence_iter_is_end (next))
+        return;
+
+    child = g_sequence_get (next);
+    if (child->depth > entry->depth)
+        tree->selected = next;
+}
+
 static cb_ret_t
 move_selection (WProjectTree *tree, long command)
 {
@@ -466,6 +492,19 @@ project_tree_command (WProjectTree *tree, long command)
 
     switch (command)
     {
+    case CK_Left:
+    {
+        const project_entry_t *entry = g_sequence_get (tree->selected);
+
+        if (entry->expanded)
+            toggle_entry (tree);
+        else
+            tree->selected = parent_row (tree->selected);
+        break;
+    }
+    case CK_Right:
+        move_right (tree);
+        break;
     case CK_View:
     case CK_Edit:
     {
@@ -522,6 +561,30 @@ project_tree_command (WProjectTree *tree, long command)
     return MSG_HANDLED;
 }
 
+static long
+project_tree_lookup_key (Widget *w, int key)
+{
+    long command = widget_lookup_key (w, key);
+
+    if (command != CK_IgnoreKey)
+        return command;
+    if (key == '-')
+        return CK_CdParent;
+
+    // Inherit only the four movement commands from the listing.
+    command = keybind_lookup_keymap_command (panel_map, key);
+    switch (command)
+    {
+    case CK_Up:
+    case CK_Down:
+    case CK_Left:
+    case CK_Right:
+        return command;
+    default:
+        return CK_IgnoreKey;
+    }
+}
+
 static cb_ret_t
 project_tree_callback (Widget *w, Widget *sender, widget_msg_t msg, int parm, void *data)
 {
@@ -543,7 +606,7 @@ project_tree_callback (Widget *w, Widget *sender, widget_msg_t msg, int parm, vo
     case MSG_UNFOCUS:
         return MSG_HANDLED;
     case MSG_KEY:
-        return project_tree_command (tree, parm == '-' ? CK_CdParent : widget_lookup_key (w, parm));
+        return project_tree_command (tree, project_tree_lookup_key (w, parm));
     case MSG_ACTION:
         return project_tree_command (tree, parm);
     case MSG_DESTROY:
