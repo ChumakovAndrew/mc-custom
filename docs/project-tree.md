@@ -228,6 +228,60 @@ the actual frame corners and rows and passed with the transparent skin on
 both sides. The capture showed a Unicode border and one ASCII bar per level,
 including two levels before a nested file. git diff --check passed.
 
+## Increment 4 · Expand and restore Project tree · Approved
+
+F1 lets the user browse a tree across the panel area. The first copy or
+move command reveals the destination listing and returns immediately.
+The tree retains focus and its selection. Tab can then select the listing
+to change directories. After returning to the tree, F5 or F6 uses the
+current row and opens the standard dialog. Confirmation and cancellation
+leave both panels visible. F1 in the listing opens Help.
+
+### Review order
+
+1. In src/filemanager/projecttree.c, review project_tree_command and
+   project_tree_set_buttonbar. The shared tree keymap supplies Help on F1.
+   The Project tree widget uses this command to toggle Full and Split.
+   Keyboard and button clicks share the command handler. Copy and Move
+   check the temporary layout before calling operate_entry.
+2. In src/filemanager/projecttree.h and projecttree.c, review the fullscreen
+   accessors. The flag belongs to the widget and starts false. There is no
+   pending operation or saved source pointer across keystrokes.
+3. In src/filemanager/layout.c, review fullscreen_project_tree and
+   setup_panel_area. A hidden listing keeps its working directory and
+   selection. The layout recalculates the full rectangle at each resize
+   using the space between the menu and the lower controls. The ordinary
+   layout supplies the split after restoration. create_panel restores
+   the listing before replacing the tree. swap_panels recalculates the
+   geometry of a maximized tree on its new side.
+4. doc/man/mc.1.in describes F1, Tab and the two-step copy and move.
+
+The mode lasts for the current widget. It adds one flag and a scan of the
+two panel slots on layout changes. Showing the destination uses the existing
+listing, without reloading the tree or performing a file operation.
+
+### Verification
+
+- make -j4 and make check -j4 exited successfully. The translation Makefile
+  warned about duplicate recipes. C unit tests are disabled because the
+  configured build lacks Check. git diff --check passed.
+- Terminal scenarios used isolated tmux sessions and disposable local files.
+  Expand a nested branch, select a file and press F1. Check that the tree
+  spans the panel area and Tab cannot select the hidden listing. Press F1
+  again and compare the split and the highlighted row with the original.
+- F5 and F6 each restored both panels on the first press, with the selected
+  source in place and the temporary files intact. A second press opened
+  the corresponding dialog. Cancellation kept both panels visible. The
+  checks verified file contents and locations after a real copy and moves,
+  including a destination directory chosen using Tab.
+- Both sides, mouse clicks on buttons 1, 5 and 6, the hidden button bar,
+  an unequal 37-column vertical split and a 9-line horizontal split passed.
+  The first horizontal test used the Right menu mnemonic in Above/Below
+  layout and opened listing help. Repeating with Below and testing Above
+  passed. The window resized from 100x26 to 116x33 while expanded.
+  Returning from the editor, swapping sides via the menu, replacing the
+  expanded tree with File listing and opening Help in the listing passed.
+
 ## Limits
 
 Directory reads and metadata checks run synchronously for the requested level.

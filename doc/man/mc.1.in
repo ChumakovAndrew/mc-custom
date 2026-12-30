@@ -935,6 +935,14 @@ a directory or to open a file in the internal editor. Press
 or open the ../ entry to move the root to its parent and select the previous root.
 Rescan reloads the root directory. Choose File listing to return to the
 list of files in the current root.
+.PP
+In Project tree, F1 toggles between the full panel area and the previous
+split. When the tree fills the panel area, pressing F5 or F6 once shows
+the destination panel and keeps the cursor in the tree. To change the
+destination, use Tab to switch panels, choose a directory and press Tab
+to return to the tree. Press F5 or F6 again to open the usual copy or
+move dialog. Both panels stay visible after confirmation or cancellation.
+.PP
 In the tree, F3 views a file and F4 edits it. F5 copies and F6 moves or
 renames the selected entry. The other panel supplies the default destination.
 A relative destination is resolved from the directory containing the entry.

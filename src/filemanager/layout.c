@@ -628,6 +628,56 @@ panel_do_cols (int idx)
 }
 
 /* --------------------------------------------------------------------------------------------- */
+
+static Widget *
+fullscreen_project_tree (void)
+{
+    for (int i = 0; i < MAX_VIEWS; i++)
+        if (panels[i].type == view_project_tree && project_tree_is_fullscreen (panels[i].widget))
+            return panels[i].widget;
+
+    return NULL;
+}
+
+/* --------------------------------------------------------------------------------------------- */
+
+static void
+setup_panel_area (const WRect *r, int start_y)
+{
+    Widget *fullscreen = fullscreen_project_tree ();
+
+    // Keep the destination listing alive and preserve the configured split.
+    for (int i = 0; i < MAX_VIEWS; i++)
+        widget_set_visibility (panels[i].widget,
+                               fullscreen == NULL || panels[i].widget == fullscreen);
+
+    if (fullscreen != NULL)
+    {
+        widget_set_size (fullscreen, start_y, r->x, height, r->cols);
+        return;
+    }
+
+    // update columns first...
+    panel_do_cols (0);
+    panel_do_cols (1);
+
+    // ...then rows and origin
+    if (panels_layout.horizontal_split)
+    {
+        widget_set_size (panels[0].widget, start_y, r->x, panels_layout.top_panel_size,
+                         panels[0].widget->rect.cols);
+        widget_set_size (panels[1].widget, start_y + panels_layout.top_panel_size, r->x,
+                         height - panels_layout.top_panel_size, panels[1].widget->rect.cols);
+    }
+    else
+    {
+        widget_set_size (panels[0].widget, start_y, r->x, height, panels[0].widget->rect.cols);
+        widget_set_size (panels[1].widget, start_y, panels[1].widget->rect.x, height,
+                         panels[1].widget->rect.cols);
+    }
+}
+
+/* --------------------------------------------------------------------------------------------- */
 /** Save current list_view widget directory into panel */
 
 static Widget *
@@ -841,24 +891,7 @@ setup_panels (void)
     check_split (&panels_layout);
     start_y = r->y + (menubar_visible ? 1 : 0);
 
-    // update columns first...
-    panel_do_cols (0);
-    panel_do_cols (1);
-
-    // ...then rows and origin
-    if (panels_layout.horizontal_split)
-    {
-        widget_set_size (panels[0].widget, start_y, r->x, panels_layout.top_panel_size,
-                         panels[0].widget->rect.cols);
-        widget_set_size (panels[1].widget, start_y + panels_layout.top_panel_size, r->x,
-                         height - panels_layout.top_panel_size, panels[1].widget->rect.cols);
-    }
-    else
-    {
-        widget_set_size (panels[0].widget, start_y, r->x, height, panels[0].widget->rect.cols);
-        widget_set_size (panels[1].widget, start_y, panels[1].widget->rect.x, height,
-                         panels[1].widget->rect.cols);
-    }
+    setup_panel_area (r, start_y);
 
     widget_set_size (WIDGET (the_hint), height + start_y, r->x, 1, r->cols);
     widget_set_visibility (WIDGET (the_hint), mc_global.message_visible);
@@ -1120,6 +1153,10 @@ create_panel (int num, panel_view_mode_t type)
         Widget *w = panels[num].widget;
         WPanel *panel = PANEL (w);
 
+        // Restore the listing and the normal rectangle before replacing a maximized tree.
+        if (w == fullscreen_project_tree ())
+            project_tree_set_fullscreen (w, FALSE);
+
         r = w->rect;
         old_widget = w;
         old_type = panels[num].type;
@@ -1340,6 +1377,12 @@ swap_panels (void)
         tmp_type = panels[0].type;
         panels[0].type = panels[1].type;
         panels[1].type = tmp_type;
+
+        if (fullscreen_project_tree () != NULL)
+        {
+            setup_panels ();
+            return;
+        }
 
         // force update formats because of possible changed sizes
         if (panels[0].type == view_listing)

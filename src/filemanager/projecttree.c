@@ -41,6 +41,7 @@ typedef struct
     GSequence *rows;  // Visible entries in preorder, including the optional parent row
     GSequenceIter *selected;
     int top;
+    gboolean fullscreen;
 } WProjectTree;
 
 static void
@@ -501,6 +502,18 @@ operate_entry (WProjectTree *tree, FileOperation op)
     }
 }
 
+static void
+project_tree_set_buttonbar (WProjectTree *tree)
+{
+    Widget *w = WIDGET (tree);
+    WButtonBar *bar = buttonbar_find (DIALOG (w->owner));
+
+    midnight_set_buttonbar (bar);
+    buttonbar_set_label (bar, 1, tree->fullscreen ? Q_ ("ButtonBar|Split") : Q_ ("ButtonBar|Full"),
+                         w->keymap, w);
+    buttonbar_set_label (bar, 2, Q_ ("ButtonBar|Rescan"), w->keymap, w);
+}
+
 static cb_ret_t
 project_tree_command (WProjectTree *tree, long command)
 {
@@ -508,6 +521,9 @@ project_tree_command (WProjectTree *tree, long command)
 
     switch (command)
     {
+    case CK_Help:  // F1 in the shared tree keymap
+        project_tree_set_fullscreen (w, !tree->fullscreen);
+        return MSG_HANDLED;
     case CK_Left:
     {
         const project_entry_t *entry = g_sequence_get (tree->selected);
@@ -531,10 +547,14 @@ project_tree_command (WProjectTree *tree, long command)
         break;
     }
     case CK_Copy:
-        operate_entry (tree, OP_COPY);
-        break;
     case CK_Move:
-        operate_entry (tree, OP_MOVE);
+        if (tree->fullscreen)
+        {
+            // Show the destination first. A subsequent command uses the current selection.
+            project_tree_set_fullscreen (w, FALSE);
+            return MSG_HANDLED;
+        }
+        operate_entry (tree, command == CK_Copy ? OP_COPY : OP_MOVE);
         break;
     case CK_Delete:
         operate_entry (tree, OP_DELETE);
@@ -612,13 +632,8 @@ project_tree_callback (Widget *w, Widget *sender, widget_msg_t msg, int parm, vo
         draw_project_tree (tree);
         return MSG_HANDLED;
     case MSG_FOCUS:
-    {
-        WButtonBar *bar = buttonbar_find (DIALOG (w->owner));
-
-        midnight_set_buttonbar (bar);
-        buttonbar_set_label (bar, 2, Q_ ("ButtonBar|Rescan"), w->keymap, w);
+        project_tree_set_buttonbar (tree);
         return MSG_HANDLED;
-    }
     case MSG_UNFOCUS:
         return MSG_HANDLED;
     case MSG_KEY:
@@ -644,6 +659,23 @@ project_tree_new (const WRect *r, const char *dir)
     w->keymap = tree_map;
     load_root (tree, vfs_path_from_str (dir));
     return w;
+}
+
+gboolean
+project_tree_is_fullscreen (const Widget *w)
+{
+    return ((const WProjectTree *) w)->fullscreen;
+}
+
+void
+project_tree_set_fullscreen (Widget *w, gboolean fullscreen)
+{
+    WProjectTree *tree = (WProjectTree *) w;
+
+    tree->fullscreen = fullscreen;
+    if (widget_get_state (w, WST_FOCUSED))
+        project_tree_set_buttonbar (tree);
+    setup_panels ();
 }
 
 const char *
