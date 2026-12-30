@@ -1093,27 +1093,21 @@ show_free_space (const WPanel *panel)
 }
 
 /* --------------------------------------------------------------------------------------------- */
-/**
- * Prepare path string for showing in panel's header.
- * Passwords will removed, also home dir will replaced by ~
- *
- * @param panel WPanel object
- *
- * @return newly allocated string.
+/** Format a panel header path, hiding passwords and abbreviating the home directory.
+ * The caller owns the returned string.
  */
-
-static char *
-panel_correct_path_to_show (const WPanel *panel)
+char *
+panel_format_path (const vfs_path_t *vpath)
 {
     vfs_path_t *last_vpath;
     const vfs_path_element_t *path_element;
     char *return_path;
     int elements_count;
 
-    elements_count = vfs_path_elements_count (panel->cwd_vpath);
+    elements_count = vfs_path_elements_count (vpath);
 
     // get last path element
-    path_element = vfs_path_element_clone (vfs_path_get_by_index (panel->cwd_vpath, -1));
+    path_element = vfs_path_element_clone (vfs_path_get_by_index (vpath, -1));
 
     if (elements_count > 1
         && (strcmp (path_element->class->name, "cpiofs") == 0
@@ -1124,7 +1118,7 @@ panel_correct_path_to_show (const WPanel *panel)
         const vfs_path_element_t *prev_path_element;
 
         // get previous path element for catching archive name
-        prev_path_element = vfs_path_get_by_index (panel->cwd_vpath, -2);
+        prev_path_element = vfs_path_get_by_index (vpath, -2);
         archive_name = strrchr (prev_path_element->path, PATH_SEP);
         if (archive_name != NULL)
             last_vpath = vfs_path_from_str_flags (archive_name + 1, VPF_NO_CANON);
@@ -1269,7 +1263,7 @@ show_dir (const WPanel *panel)
     if (widget_get_state (WIDGET (panel), WST_FOCUSED))
         tty_setcolor (CORE_REVERSE_COLOR);
 
-    tmp = panel_correct_path_to_show (panel);
+    tmp = panel_format_path (panel->cwd_vpath);
     tty_printf (" %s ", str_term_trim (tmp, MIN (MAX (w->rect.cols - 12, 0), w->rect.cols)));
     g_free (tmp);
 

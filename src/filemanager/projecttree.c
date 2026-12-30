@@ -329,18 +329,34 @@ static void
 draw_project_tree (WProjectTree *tree)
 {
     Widget *w = WIDGET (tree);
-    const int width = w->rect.cols;
-    const int height = w->rect.lines;
+    const int width = w->rect.cols - 2;
+    const int height = w->rect.lines - 2;
     const int pos = g_sequence_iter_get_position (tree->selected);
     const gboolean focused = widget_get_state (w, WST_FOCUSED);
     GSequenceIter *it;
 
-    if (width < 1 || height < 1)
-        return;
-
     tty_setcolor (CORE_NORMAL_COLOR);
     widget_erase (w);
-    tree->top = CLAMP (tree->top, MAX (0, pos - height + 1), pos);
+    if (width < 0 || height < 0)
+        return;
+
+    tty_setcolor (CORE_FRAME_COLOR);
+    tty_draw_box (w->rect.y, w->rect.x, w->rect.lines, w->rect.cols, FALSE);
+    if (width > 4)
+    {
+        char *path = panel_format_path (tree->root->path);
+
+        tty_setcolor (focused ? CORE_REVERSE_COLOR : CORE_NORMAL_COLOR);
+        widget_gotoyx (w, 0, 3);
+        tty_printf (" %s ", str_term_trim (path, width - 4));
+        g_free (path);
+    }
+
+    if (width == 0 || height == 0)
+        return;
+
+    tree->top = CLAMP (tree->top, MAX (0, pos - height + 1),
+                       MIN (pos, MAX (0, g_sequence_get_length (tree->rows) - height)));
     it = g_sequence_get_iter_at_pos (tree->rows, tree->top);
     for (int y = 0; y < height && !g_sequence_iter_is_end (it); y++, it = g_sequence_iter_next (it))
     {
@@ -354,11 +370,11 @@ draw_project_tree (WProjectTree *tree)
             suffix = PATH_SEP_STR;
         line = g_strconcat (entry->name, suffix, (char *) NULL);
 
-        widget_gotoyx (w, y, 0);
+        widget_gotoyx (w, y + 1, 1);
         tty_setcolor (selected ? CORE_SELECTED_COLOR : CORE_NORMAL_COLOR);
         for (int level = 0; level < indent; level++)
         {
-            tty_print_char (mc_tty_frm[MC_TTY_FRM_VERT]);
+            tty_print_char ('|');
             tty_print_char (' ');
         }
         tty_setcolor (selected ? CORE_SELECTED_COLOR : entry->color);
@@ -399,7 +415,7 @@ move_selection (WProjectTree *tree, long command)
     Widget *w = WIDGET (tree);
     int pos = g_sequence_iter_get_position (tree->selected);
     int last = g_sequence_get_length (tree->rows) - 1;
-    int page = MAX (1, w->rect.lines - 1);
+    int page = MAX (1, w->rect.lines - 3);  // Two frame rows and one row of overlap
 
     switch (command)
     {

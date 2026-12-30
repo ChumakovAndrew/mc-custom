@@ -159,6 +159,75 @@ empty command line.
   The tree honored the reversed keys and inherited only the directional
   bindings from the remapped panel.
 
+## Increment 3 · Standard panel frame · Approved
+
+The upper border shows the path to the root of the tree, aligned with
+the File listing path. Changing the root updates the heading. Selecting
+a descendant keeps the same heading.
+
+Review panel_format_path in src/filemanager/panel.c and its declaration in
+panel.h. The existing path formatter now takes a VFS path so both widgets
+can use the same rules for home directories, archive names and passwords.
+Next review draw_project_tree in src/filemanager/projecttree.c. It draws
+the standard box in the active skin and highlights the path when focused.
+The available title width accounts for the frame and spaces around the path.
+The two border columns limit the row width, indentation and selection
+highlight. The two border rows reduce
+the viewport height. On resize the scroll offset keeps the selection in
+view and fills the space above the final entry. Review move_selection next.
+Page Up and Page Down retain one shared row inside the frame.
+
+The change affects drawing and page size. The widget still walks the visible
+rows and uses the active skin. Formatting allocates and releases a temporary display path on redraw,
+as in the listing. No new filesystem calls or configuration keys are required.
+
+### Verification
+
+- make -j4 passed. Configure reported missing optional libraries including
+  Check and the translation Makefile reported duplicate update-po recipes.
+- make check -j4 exited successfully. Check was unavailable so C unit tests
+  were disabled. git diff --check passed.
+- In tmux with nicedark-transparent, open Project tree on each side and
+  check all four corners, the title position, the selection and the color
+  change with Tab. Use a directory with 58 long names and a nested branch.
+  Exercise Page Down, Page Up, Home and End. Resize from 100x26 to 60x14,
+  46x12, 28x10 and 106x30 with the last entry selected. The terminal check
+  verified the side borders on every row, the bottom border and the last
+  visible entry. The narrow view clipped the title inside the corners.
+  The first test expected row57 last in both folders. The right folder
+  also contained second.txt, which sorts last. The corrected scenario
+  passed in full.
+
+### Review correction · Root path in the frame
+
+The initial centered mode label was replaced with the directory path at
+column 3. The first tmux run captured an empty listing header and failed its
+startup assertion. A rerun with the installed dark skin and a longer
+startup delay passed. The checks compared the listing and tree path positions,
+verified ~ on the right, and exercised Tab, branch expansion, End, ../ and
+minus on the left. A long Cyrillic path with spaces fit inside the corners
+at 120x25, 64x16, 32x10 and 24x10. The complete path reappeared at 244x36.
+Remote credentials and archive paths were reviewed in the shared formatter.
+The interactive runs used local directories.
+
+The corrected build and make check -j4 exited successfully. The configured
+build still skipped C unit tests because Check was unavailable.
+git diff --check passed.
+
+### Review correction · ASCII indentation
+
+Each nesting level in draw_project_tree prints an ASCII vertical bar (U+007C)
+followed by a space. The outer box still uses the skin's line drawing characters.
+The terminal font determines the gap between consecutive vertical bars.
+The two-column indentation and the path in the upper border use the same layout.
+
+make -j4 passed with the existing update-po recipe warnings. In an isolated
+tmux session, the first two screen checks assumed a fixed panel width or
+fixed row for a child. Both assertions failed. The corrected check located
+the actual frame corners and rows and passed with the transparent skin on
+both sides. The capture showed a Unicode border and one ASCII bar per level,
+including two levels before a nested file. git diff --check passed.
+
 ## Limits
 
 Directory reads and metadata checks run synchronously for the requested level.
