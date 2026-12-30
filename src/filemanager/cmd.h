@@ -56,6 +56,7 @@ void edit_cmd_new (void);
 #ifdef USE_INTERNAL_EDIT
 void edit_cmd_force_internal (const WPanel *panel);
 #endif
+vfs_path_t *mkdir_at (const vfs_path_t *base, const char *name, char **input);
 void mkdir_cmd (WPanel *panel);
 void reread_cmd (void);
 void vfs_list (WPanel *panel);

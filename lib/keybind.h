@@ -185,6 +185,7 @@ enum
     CK_Unselect,
     CK_SelectExt,
     CK_SelectInvert,
+    CK_PanelProjectTree,
 
     // panels
     CK_PanelOtherCd = 200L,

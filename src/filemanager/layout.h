@@ -19,6 +19,7 @@ typedef enum
     view_tree = 2,     // Tree view
     view_quick = 3,    // Quick view
     view_nothing = 4,  // Undefined
+    view_project_tree,
 } panel_view_mode_t;
 
 /*** enums ***************************************************************************************/

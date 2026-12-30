@@ -735,28 +735,17 @@ edit_cmd_new (void)
 
 /* --------------------------------------------------------------------------------------------- */
 
-void
-mkdir_cmd (WPanel *panel)
+vfs_path_t *
+mkdir_at (const vfs_path_t *base, const char *name, char **input)
 {
-    const file_entry_t *fe;
+    vfs_path_t *absdir = NULL;
     char *dir;
-    const char *name = "";
-
-    fe = panel_current_entry (panel);
-    if (fe == NULL)
-        return;
-
-    // If 'on' then automatically fills name with current item name
-    if (auto_fill_mkdir_name && !DIR_IS_DOTDOT (fe->fname->str))
-        name = fe->fname->str;
 
     dir = input_expand_dialog (_ ("Create a new Directory"), _ ("Enter directory name:"),
                                MC_HISTORY_FM_MKDIR, name, INPUT_COMPLETE_FILENAMES);
 
     if (dir != NULL && *dir != '\0')
     {
-        vfs_path_t *absdir;
-
         if (IS_PATH_SEP (dir[0]) || dir[0] == '~')
             absdir = vfs_path_from_str (dir);
         else
@@ -768,21 +757,51 @@ mkdir_cmd (WPanel *panel)
             if (dir[0] == '\\' && dir[1] == '~')
                 tmpdir = dir + 1;
 
-            absdir = vfs_path_append_new (panel->cwd_vpath, tmpdir, (char *) NULL);
+            absdir = vfs_path_append_new (base, tmpdir, (char *) NULL);
         }
 
         save_cwds_stat ();
 
         if (mc_mkdir (absdir, 0777) != 0)
-            file_error_message (_ ("Cannot create directory\n%s"), vfs_path_as_str (absdir));
-        else
         {
-            update_panels (UP_OPTIMIZE, dir);
-            repaint_screen ();
-            select_item (panel);
+            file_error_message (_ ("Cannot create directory\n%s"), vfs_path_as_str (absdir));
+            vfs_path_free (absdir, TRUE);
+            absdir = NULL;
         }
+    }
 
-        vfs_path_free (absdir, TRUE);
+    if (input != NULL)
+        *input = dir;
+    else
+        g_free (dir);
+    return absdir;
+}
+
+/* --------------------------------------------------------------------------------------------- */
+
+void
+mkdir_cmd (WPanel *panel)
+{
+    const file_entry_t *fe;
+    char *dir;
+    vfs_path_t *created;
+    const char *name = "";
+
+    fe = panel_current_entry (panel);
+    if (fe == NULL)
+        return;
+
+    // If 'on' then automatically fills name with current item name
+    if (auto_fill_mkdir_name && !DIR_IS_DOTDOT (fe->fname->str))
+        name = fe->fname->str;
+
+    created = mkdir_at (panel->cwd_vpath, name, &dir);
+    if (created != NULL)
+    {
+        update_panels (UP_OPTIMIZE, dir);
+        repaint_screen ();
+        select_item (panel);
+        vfs_path_free (created, TRUE);
     }
     g_free (dir);
 }

@@ -788,8 +788,8 @@ panel_operate_init_totals (const WPanel *panel, const vfs_path_t *source,
     else
     {
         status = FILE_CONT;
-        ctx->total_count = panel->marked;
-        ctx->total_bytes = panel->total;
+        ctx->total_count = source != NULL ? 1 : panel->marked;
+        ctx->total_bytes = source != NULL ? (uintmax_t) source_stat->st_size : panel->total;
         ctx->totals_computed = verbose && dialog_type == FILEGUI_DIALOG_ONE_ITEM;
     }
 
@@ -3459,27 +3459,16 @@ compute_dir_size (const vfs_path_t *dirname_vpath, dirsize_status_msg_t *sm, siz
 }
 
 /* --------------------------------------------------------------------------------------------- */
-/**
- * panel_operate:
- *
- * Performs one of the operations on the current on the source_panel
- * (copy, delete, move).
- *
- * Returns TRUE if did change the directory
- * structure, Returns FALSE if user aborted
- *
- * force_single forces operation on the current entry and affects
- * default destination.  Current filename is used as default.
- */
-
-gboolean
-panel_operate (void *source_panel, FileOperation operation, gboolean force_single)
+static gboolean
+do_panel_operate (WPanel *panel, FileOperation operation, gboolean force_single,
+                  const vfs_path_t *path, vfs_path_t **dest_dir)
 {
-    WPanel *panel = PANEL (source_panel);
-    const gboolean single_entry =
-        force_single || (panel->marked <= 1) || (get_current_type () == view_tree);
+    const gboolean single_entry = path != NULL || force_single || (panel->marked <= 1)
+                                  || (get_current_type () == view_tree);
 
     const char *source = NULL;
+    char *display_source = NULL;
+    const char *prompt_source;
     char *dest = NULL;
     vfs_path_t *dest_vpath = NULL;
     vfs_path_t *save_cwd = NULL, *save_dest = NULL;
@@ -3497,29 +3486,49 @@ panel_operate (void *source_panel, FileOperation operation, gboolean force_singl
 
     save_cwds_stat ();
 
-    if (single_entry)
+    if (path != NULL)
+    {
+        display_source = vfs_path_to_str_flags (path, 0, VPF_STRIP_PASSWORD);
+        if (mc_lstat (path, &src_stat) != 0)
+        {
+            file_error_message (_ ("Cannot stat\n%s"), display_source);
+            g_free (display_source);
+            return FALSE;
+        }
+        source = vfs_path_as_str (path);
+    }
+    else if (single_entry)
     {
         source = check_single_entry (panel, force_single, &src_stat);
-
         if (source == NULL)
             return FALSE;
     }
 
     ctx = file_op_context_new (operation);
+    prompt_source = display_source != NULL ? display_source : source;
 
     // Show confirmation dialog
     if (operation != OP_DELETE)
     {
-        dest = do_confirm_copy_move (panel, force_single, source, &src_stat, ctx, &do_bg);
+        dest = do_confirm_copy_move (panel, force_single, prompt_source, &src_stat, ctx, &do_bg);
         if (dest == NULL)
         {
             ret_val = FALSE;
             goto ret_fast;
         }
 
-        dest_vpath = vfs_path_from_str (dest);
+        // Relative names in the tree belong to the selected entry's directory.
+        if (path != NULL && !IS_PATH_SEP (dest[0]))
+        {
+            dest_vpath = vfs_path_append_new (path, "..", dest, (char *) NULL);
+            g_free (dest);
+            dest = g_strdup (vfs_path_as_str (dest_vpath));
+        }
+        else
+            dest_vpath = vfs_path_from_str (dest);
     }
-    else if (confirm_delete && !do_confirm_erase (panel, source, &src_stat))
+    else if ((confirm_delete || path != NULL)
+             && !do_confirm_erase (panel, prompt_source, &src_stat))
     {
         ret_val = FALSE;
         goto ret_fast;
@@ -3547,6 +3556,7 @@ panel_operate (void *source_panel, FileOperation operation, gboolean force_singl
             mc_setctl (dest_vpath, VFS_SETCTL_FORGET, NULL);
             vfs_path_free (dest_vpath, TRUE);
             g_free (dest);
+            g_free (display_source);
             //          file_op_context_destroy (ctx);
             return FALSE;
         }
@@ -3554,12 +3564,9 @@ panel_operate (void *source_panel, FileOperation operation, gboolean force_singl
     else
 #endif
     {
-        const file_entry_t *fe;
-
         if (operation == OP_DELETE)
             dialog_type = FILEGUI_DIALOG_DELETE_ITEM;
-        else if (single_entry
-                 && ((fe = panel_current_entry (panel)) == NULL ? FALSE : S_ISDIR (fe->st.st_mode)))
+        else if (single_entry && S_ISDIR (src_stat.st_mode))
             dialog_type = FILEGUI_DIALOG_MULTI_ITEM;
         else if (single_entry || force_single)
             dialog_type = FILEGUI_DIALOG_ONE_ITEM;
@@ -3603,7 +3610,7 @@ panel_operate (void *source_panel, FileOperation operation, gboolean force_singl
         }
 
         value = operate_single_file (panel, ctx, source, &src_stat, dest, dialog_type);
-        if ((value == FILE_CONT) && !force_single)
+        if (path == NULL && (value == FILE_CONT) && !force_single)
             unmark_files (panel);
     }
     else
@@ -3673,6 +3680,11 @@ clean_up:
 
     linklist = free_linklist (linklist);
     dest_dirs = free_linklist (dest_dirs);
+    if (dest_dir != NULL && ret_val)
+    {
+        *dest_dir = dest_vpath;
+        dest_vpath = NULL;
+    }
     g_free (dest);
     vfs_path_free (dest_vpath, TRUE);
     MC_PTR_FREE (ctx->dest_mask);
@@ -3692,12 +3704,45 @@ clean_up:
 #endif
 
 ret_fast:
+    g_free (display_source);
     file_op_context_destroy (ctx);
 
     update_panels (UP_OPTIMIZE, UP_KEEPSEL);
     repaint_screen ();
 
     return ret_val;
+}
+
+/* --------------------------------------------------------------------------------------------- */
+/**
+ * panel_operate:
+ *
+ * Performs one of the operations on the current on the source_panel
+ * (copy, delete, move).
+ *
+ * Returns TRUE if did change the directory
+ * structure, Returns FALSE if user aborted
+ *
+ * force_single forces operation on the current entry and affects
+ * default destination.  Current filename is used as default.
+ */
+
+gboolean
+panel_operate (void *source_panel, FileOperation operation, gboolean force_single)
+{
+    return do_panel_operate (PANEL (source_panel), operation, force_single, NULL, NULL);
+}
+
+/* --------------------------------------------------------------------------------------------- */
+
+/** Perform one explicit operation. The caller owns the returned destination directory. */
+gboolean
+panel_operate_path (const vfs_path_t *path, FileOperation operation, vfs_path_t **dest_dir)
+{
+    *dest_dir = NULL;
+
+    // The listing supplies the default destination, never the source selection.
+    return do_panel_operate (current_panel, operation, FALSE, path, dest_dir);
 }
 
 /* }}} */

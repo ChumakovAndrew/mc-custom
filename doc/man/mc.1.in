@@ -923,6 +923,22 @@ directory tree
 .\"Directory Tree"
 feature. See the section about it for more information.
 .TP
+.B "Project tree"
+The current directory becomes the root of a tree of directories and files.
+A trailing slash marks directories and an asterisk marks executable files.
+Use the arrow keys to move up and down. Press Enter to expand or collapse
+a directory or to open a file in the internal editor. Press
+.B \-
+or open the ../ entry to move the root to its parent and select the previous root.
+Rescan reloads the root directory. Choose File listing to return to the
+list of files in the current root.
+In the tree, F3 views a file and F4 edits it. F5 copies and F6 moves or
+renames the selected entry. The other panel supplies the default destination.
+A relative destination is resolved from the directory containing the entry.
+F7 creates a directory inside the selected directory or beside the selected
+file. F8 asks for confirmation before deleting an entry. The root and ../
+cannot be moved or deleted.
+.TP
 .B "Panelize"
 This mode shows the results of the latest
 .\"LINK2"

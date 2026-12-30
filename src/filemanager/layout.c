@@ -62,6 +62,7 @@
 #include "command.h"
 #include "filemanager.h"
 #include "tree.h"
+#include "projecttree.h"
 /* Needed for the extern declarations of integer parameters */
 #include "dir.h"
 #include "layout.h"
@@ -1146,6 +1147,9 @@ create_panel (int num, panel_view_mode_t type)
     if (old_widget == NULL && type != view_listing)
         panels[num].last_saved_dir = vfs_get_cwd ();
 
+    if (type != view_listing || old_type == view_project_tree)
+        save_panel_dir (num);
+
     switch (type)
     {
     case view_nothing:
@@ -1160,6 +1164,10 @@ create_panel (int num, panel_view_mode_t type)
 
     case view_info:
         new_widget = WIDGET (info_new (&r));
+        break;
+
+    case view_project_tree:
+        new_widget = project_tree_new (&r, panels[num].last_saved_dir);
         break;
 
     case view_tree:
@@ -1189,11 +1197,6 @@ create_panel (int num, panel_view_mode_t type)
     default:
         break;
     }
-
-    if (type != view_listing)
-        // Must save dir, for restoring after change type to
-        // view_listing
-        save_panel_dir (num);
 
     panels[num].type = type;
     panels[num].widget = new_widget;
@@ -1413,23 +1416,17 @@ save_panel_dir (int idx)
     panel_view_mode_t type;
 
     type = get_panel_type (idx);
-    if (type == view_listing)
+    if ((type == view_listing || type == view_project_tree) && get_panel_widget (idx) != NULL)
     {
-        WPanel *p;
+        char *dir = get_panel_dir_for (PANEL (get_panel_widget (idx)));
 
-        p = PANEL (get_panel_widget (idx));
-        if (p != NULL)
-        {
-            g_free (panels[idx].last_saved_dir);  // last path no needed
-            // Because path can be nonlocal
-            panels[idx].last_saved_dir = g_strdup (vfs_path_as_str (p->cwd_vpath));
-        }
+        g_free (panels[idx].last_saved_dir);
+        panels[idx].last_saved_dir = dir;
     }
 }
 
 /* --------------------------------------------------------------------------------------------- */
-/** Return working dir, if it's view_listing - cwd,
-   but for other types - last_saved_dir */
+/** Return the listing directory, the project tree root or the last saved directory. */
 
 char *
 get_panel_dir_for (const WPanel *widget)
@@ -1450,6 +1447,9 @@ get_panel_dir_for (const WPanel *widget)
         cwd_vpath = PANEL (get_panel_widget (i))->cwd_vpath;
         return g_strdup (vfs_path_as_str (cwd_vpath));
     }
+
+    if (get_panel_type (i) == view_project_tree)
+        return g_strdup (project_tree_root (get_panel_widget (i)));
 
     return g_strdup (panels[i].last_saved_dir);
 }

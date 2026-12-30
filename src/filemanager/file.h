@@ -50,6 +50,7 @@ FileProgressStatus copy_dir_dir (file_op_context_t *ctx, const char *s, const ch
 FileProgressStatus erase_dir (file_op_context_t *ctx, const vfs_path_t *vpath);
 
 gboolean panel_operate (void *source_panel, FileOperation op, gboolean force_single);
+gboolean panel_operate_path (const vfs_path_t *path, FileOperation operation, vfs_path_t **dest_dir);
 
 /* Error reporting routines */
 
