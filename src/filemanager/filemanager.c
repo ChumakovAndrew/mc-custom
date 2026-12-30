@@ -205,6 +205,7 @@ create_panel_menu (void)
     entries = g_list_prepend (entries, menu_entry_new (_ ("&Quick view"), CK_PanelQuickView));
     entries = g_list_prepend (entries, menu_entry_new (_ ("&Info"), CK_PanelInfo));
     entries = g_list_prepend (entries, menu_entry_new (_ ("&Tree"), CK_PanelTree));
+    entries = g_list_prepend (entries, menu_entry_new (_ ("Pro&ject tree"), CK_PanelProjectTree));
     entries = g_list_prepend (entries, menu_entry_new (_ ("Paneli&ze"), CK_Panelize));
     entries = g_list_prepend (entries, menu_separator_new ());
     entries =
@@ -1098,12 +1099,48 @@ toggle_show_hidden (void)
 
 /* --------------------------------------------------------------------------------------------- */
 
+static gboolean
+project_tree_focused (void)
+{
+    return get_other_type () == view_project_tree
+           && widget_get_state (get_panel_widget (get_other_index ()), WST_FOCUSED);
+}
+
+/* --------------------------------------------------------------------------------------------- */
+
 static cb_ret_t
 midnight_execute_cmd (Widget *sender, long command)
 {
     cb_ret_t res = MSG_HANDLED;
 
-    (void) sender;
+    // File commands use current_panel, which is the opposite listing in this mode.
+    if (project_tree_focused ())
+    {
+        switch (command)
+        {
+        case CK_View:
+        case CK_Edit:
+        case CK_Copy:
+        case CK_Move:
+        case CK_MakeDir:
+        case CK_Delete:
+            return send_message (get_panel_widget (get_other_index ()), sender, MSG_ACTION,
+                                 command, NULL);
+        case CK_ChangePanel:
+        case CK_Help:
+        case CK_Menu:
+        case CK_MenuLastSelected:
+        case CK_Refresh:
+        case CK_Quit:
+        case CK_QuitQuiet:
+        case CK_PanelProjectTree:
+            break;
+        default:
+            if (sender == NULL)
+                return MSG_HANDLED;
+            break;
+        }
+    }
 
     // stop quick search before executing any command
     send_message (current_panel, NULL, MSG_ACTION, CK_SearchStop, NULL);
@@ -1315,6 +1352,8 @@ midnight_execute_cmd (Widget *sender, long command)
         rename_cmd (current_panel);
         break;
     case CK_Reread:
+        if (sender == WIDGET (the_menubar) && get_panel_type (MENU_PANEL_IDX) == view_project_tree)
+            return send_message (get_panel_widget (MENU_PANEL_IDX), sender, MSG_ACTION, command, NULL);
         reread_cmd ();
         break;
 #ifdef ENABLE_VFS
@@ -1367,6 +1406,9 @@ midnight_execute_cmd (Widget *sender, long command)
     case CK_SplitLess:
         panels_split_less ();
         break;
+    case CK_PanelProjectTree:
+        create_panel (MENU_PANEL_IDX, view_project_tree);
+        break;
     case CK_PanelTree:
         panel_tree_cmd ();
         break;
@@ -1413,7 +1455,8 @@ is_cmdline_mute (void)
        current_panel should point to actually current active panel
        independently of it's type. */
     return (!widget_get_state (WIDGET (current_panel), WST_FOCUSED)
-            && (get_other_type () == view_quick || get_other_type () == view_tree));
+            && (get_other_type () == view_quick || get_other_type () == view_tree
+                || get_other_type () == view_project_tree));
 }
 
 /* --------------------------------------------------------------------------------------------- */
@@ -1499,6 +1542,9 @@ midnight_callback (Widget *w, Widget *sender, widget_msg_t msg, int parm, void *
 
         // FIXME: should handle all menu shortcuts before this point
         if (widget_get_state (WIDGET (the_menubar), WST_FOCUSED))
+            return MSG_NOT_HANDLED;
+
+        if (project_tree_focused ())
             return MSG_NOT_HANDLED;
 
         if (parm == '\n' && !is_cmdline_mute ())

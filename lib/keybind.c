@@ -199,6 +199,7 @@ static name_keymap_t command_names[] = {
     ADD_KEYMAP_NAME (SaveSetup),
     ADD_KEYMAP_NAME (LinkSymbolic),
     ADD_KEYMAP_NAME (PanelTree),
+    ADD_KEYMAP_NAME (PanelProjectTree),
     ADD_KEYMAP_NAME (Tree),
     ADD_KEYMAP_NAME (PutCurrentLink),
     ADD_KEYMAP_NAME (PutOtherLink),

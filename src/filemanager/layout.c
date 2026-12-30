@@ -62,6 +62,7 @@
 #include "command.h"
 #include "filemanager.h"
 #include "tree.h"
+#include "projecttree.h"
 /* Needed for the extern declarations of integer parameters */
 #include "dir.h"
 #include "layout.h"
@@ -627,6 +628,56 @@ panel_do_cols (int idx)
 }
 
 /* --------------------------------------------------------------------------------------------- */
+
+static Widget *
+fullscreen_project_tree (void)
+{
+    for (int i = 0; i < MAX_VIEWS; i++)
+        if (panels[i].type == view_project_tree && project_tree_is_fullscreen (panels[i].widget))
+            return panels[i].widget;
+
+    return NULL;
+}
+
+/* --------------------------------------------------------------------------------------------- */
+
+static void
+setup_panel_area (const WRect *r, int start_y)
+{
+    Widget *fullscreen = fullscreen_project_tree ();
+
+    // Keep the destination listing alive and preserve the configured split.
+    for (int i = 0; i < MAX_VIEWS; i++)
+        widget_set_visibility (panels[i].widget,
+                               fullscreen == NULL || panels[i].widget == fullscreen);
+
+    if (fullscreen != NULL)
+    {
+        widget_set_size (fullscreen, start_y, r->x, height, r->cols);
+        return;
+    }
+
+    // update columns first...
+    panel_do_cols (0);
+    panel_do_cols (1);
+
+    // ...then rows and origin
+    if (panels_layout.horizontal_split)
+    {
+        widget_set_size (panels[0].widget, start_y, r->x, panels_layout.top_panel_size,
+                         panels[0].widget->rect.cols);
+        widget_set_size (panels[1].widget, start_y + panels_layout.top_panel_size, r->x,
+                         height - panels_layout.top_panel_size, panels[1].widget->rect.cols);
+    }
+    else
+    {
+        widget_set_size (panels[0].widget, start_y, r->x, height, panels[0].widget->rect.cols);
+        widget_set_size (panels[1].widget, start_y, panels[1].widget->rect.x, height,
+                         panels[1].widget->rect.cols);
+    }
+}
+
+/* --------------------------------------------------------------------------------------------- */
 /** Save current list_view widget directory into panel */
 
 static Widget *
@@ -840,24 +891,7 @@ setup_panels (void)
     check_split (&panels_layout);
     start_y = r->y + (menubar_visible ? 1 : 0);
 
-    // update columns first...
-    panel_do_cols (0);
-    panel_do_cols (1);
-
-    // ...then rows and origin
-    if (panels_layout.horizontal_split)
-    {
-        widget_set_size (panels[0].widget, start_y, r->x, panels_layout.top_panel_size,
-                         panels[0].widget->rect.cols);
-        widget_set_size (panels[1].widget, start_y + panels_layout.top_panel_size, r->x,
-                         height - panels_layout.top_panel_size, panels[1].widget->rect.cols);
-    }
-    else
-    {
-        widget_set_size (panels[0].widget, start_y, r->x, height, panels[0].widget->rect.cols);
-        widget_set_size (panels[1].widget, start_y, panels[1].widget->rect.x, height,
-                         panels[1].widget->rect.cols);
-    }
+    setup_panel_area (r, start_y);
 
     widget_set_size (WIDGET (the_hint), height + start_y, r->x, 1, r->cols);
     widget_set_visibility (WIDGET (the_hint), mc_global.message_visible);
@@ -1119,6 +1153,10 @@ create_panel (int num, panel_view_mode_t type)
         Widget *w = panels[num].widget;
         WPanel *panel = PANEL (w);
 
+        // Restore the listing and the normal rectangle before replacing a maximized tree.
+        if (w == fullscreen_project_tree ())
+            project_tree_set_fullscreen (w, FALSE);
+
         r = w->rect;
         old_widget = w;
         old_type = panels[num].type;
@@ -1146,6 +1184,9 @@ create_panel (int num, panel_view_mode_t type)
     if (old_widget == NULL && type != view_listing)
         panels[num].last_saved_dir = vfs_get_cwd ();
 
+    if (type != view_listing || old_type == view_project_tree)
+        save_panel_dir (num);
+
     switch (type)
     {
     case view_nothing:
@@ -1160,6 +1201,10 @@ create_panel (int num, panel_view_mode_t type)
 
     case view_info:
         new_widget = WIDGET (info_new (&r));
+        break;
+
+    case view_project_tree:
+        new_widget = project_tree_new (&r, panels[num].last_saved_dir);
         break;
 
     case view_tree:
@@ -1189,11 +1234,6 @@ create_panel (int num, panel_view_mode_t type)
     default:
         break;
     }
-
-    if (type != view_listing)
-        // Must save dir, for restoring after change type to
-        // view_listing
-        save_panel_dir (num);
 
     panels[num].type = type;
     panels[num].widget = new_widget;
@@ -1338,6 +1378,12 @@ swap_panels (void)
         panels[0].type = panels[1].type;
         panels[1].type = tmp_type;
 
+        if (fullscreen_project_tree () != NULL)
+        {
+            setup_panels ();
+            return;
+        }
+
         // force update formats because of possible changed sizes
         if (panels[0].type == view_listing)
             set_panel_formats (PANEL (panels[0].widget));
@@ -1413,23 +1459,17 @@ save_panel_dir (int idx)
     panel_view_mode_t type;
 
     type = get_panel_type (idx);
-    if (type == view_listing)
+    if ((type == view_listing || type == view_project_tree) && get_panel_widget (idx) != NULL)
     {
-        WPanel *p;
+        char *dir = get_panel_dir_for (PANEL (get_panel_widget (idx)));
 
-        p = PANEL (get_panel_widget (idx));
-        if (p != NULL)
-        {
-            g_free (panels[idx].last_saved_dir);  // last path no needed
-            // Because path can be nonlocal
-            panels[idx].last_saved_dir = g_strdup (vfs_path_as_str (p->cwd_vpath));
-        }
+        g_free (panels[idx].last_saved_dir);
+        panels[idx].last_saved_dir = dir;
     }
 }
 
 /* --------------------------------------------------------------------------------------------- */
-/** Return working dir, if it's view_listing - cwd,
-   but for other types - last_saved_dir */
+/** Return the listing directory, the project tree root or the last saved directory. */
 
 char *
 get_panel_dir_for (const WPanel *widget)
@@ -1450,6 +1490,9 @@ get_panel_dir_for (const WPanel *widget)
         cwd_vpath = PANEL (get_panel_widget (i))->cwd_vpath;
         return g_strdup (vfs_path_as_str (cwd_vpath));
     }
+
+    if (get_panel_type (i) == view_project_tree)
+        return g_strdup (project_tree_root (get_panel_widget (i)));
 
     return g_strdup (panels[i].last_saved_dir);
 }
