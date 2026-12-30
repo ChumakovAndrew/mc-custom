@@ -38,6 +38,7 @@
 
 #include <sys/types.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #ifdef ENABLE_VFS_NET
 #include <netdb.h>
 #endif
@@ -669,6 +670,96 @@ edit_file_at_line (const vfs_path_t *what_vpath, gboolean internal, long start_l
 
 /* --------------------------------------------------------------------------------------------- */
 
+static char **
+editor_launcher_environment (const vfs_path_t *tree_root)
+{
+    const vfs_path_t *root = tree_root != NULL ? tree_root : current_panel->cwd_vpath;
+    const char *mode = tree_root != NULL ? "project_tree" : "listing";
+    const WPanel *other = NULL;
+    char **env = g_get_environ ();
+
+    env = g_environ_setenv (env, "MC_PANEL_MODE", mode, TRUE);
+    env = g_environ_setenv (env, "MC_PANEL_ROOT", vfs_path_get_last_path_str (root), TRUE);
+
+    // When the tree has focus, current_panel is the listing on the other side.
+    if (tree_root != NULL)
+        other = current_panel;
+    else if (get_other_type () == view_listing)
+        other = other_panel;
+
+    if (other != NULL && vfs_file_is_local (other->cwd_vpath))
+        env = g_environ_setenv (env, "MC_OTHER_DIR", vfs_path_get_last_path_str (other->cwd_vpath),
+                                TRUE);
+    else
+        env = g_environ_unsetenv (env, "MC_OTHER_DIR");
+
+    return env;
+}
+
+/* --------------------------------------------------------------------------------------------- */
+/** TRUE if the launcher handled F4, including errors. FALSE requests the usual edit action. */
+
+gboolean
+edit_with_launcher (const vfs_path_t *path, const vfs_path_t *tree_root)
+{
+    const char *filename;
+    char *launcher, *dir;
+    const char *argv[3];
+    char **env;
+    GError *error = NULL;
+    int status;
+    const GSpawnFlags flags = G_SPAWN_STDOUT_TO_DEV_NULL | G_SPAWN_STDERR_TO_DEV_NULL;
+
+    if (!vfs_file_is_local (path))
+        return FALSE;
+
+    launcher = mc_config_get_string_raw (mc_global.main_config, CONFIG_APP_SECTION,
+                                         "local_editor_launcher", NULL);
+    if (launcher == NULL)
+        return FALSE;
+
+    filename = vfs_path_get_last_path_str (path);
+    if (*launcher == '\0' || !g_file_test (filename, G_FILE_TEST_IS_REGULAR))
+    {
+        g_free (launcher);
+        return FALSE;
+    }
+
+    if (!g_path_is_absolute (launcher))
+    {
+        message (D_ERROR, MSG_ERROR, _ ("Editor launcher path must be absolute: %s"), launcher);
+        g_free (launcher);
+        return TRUE;
+    }
+
+    // The helper hands the path to the editor and exits. Pass filenames without shell expansion.
+    dir = g_path_get_dirname (filename);
+    env = editor_launcher_environment (tree_root);
+    argv[0] = launcher;
+    argv[1] = filename;
+    argv[2] = NULL;
+    if (!g_spawn_sync (dir, (gchar **) argv, env, flags, NULL, NULL, NULL, NULL, &status, &error))
+    {
+        message (D_ERROR, MSG_ERROR, "%s", error->message);
+        g_error_free (error);
+    }
+    else if (status != 0)
+    {
+        if (WIFEXITED (status))
+            message (D_ERROR, MSG_ERROR, _ ("Editor launcher exited with status %d: %s"),
+                     WEXITSTATUS (status), launcher);
+        else
+            message (D_ERROR, MSG_ERROR, _ ("Editor launcher terminated: %s"), launcher);
+    }
+
+    g_free (dir);
+    g_strfreev (env);
+    g_free (launcher);
+    return TRUE;
+}
+
+/* --------------------------------------------------------------------------------------------- */
+
 void
 edit_cmd (const WPanel *panel)
 {
@@ -680,7 +771,7 @@ edit_cmd (const WPanel *panel)
         return;
 
     fname = vfs_path_from_str (fe->fname->str);
-    if (regex_command (fname, "Edit") == 0)
+    if (!edit_with_launcher (fname, NULL) && regex_command (fname, "Edit") == 0)
         do_edit (fname);
     vfs_path_free (fname, TRUE);
 }

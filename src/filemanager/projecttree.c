@@ -232,8 +232,9 @@ refresh_directory (WProjectTree *tree, GSequenceIter *dir, const vfs_path_t *sel
 }
 
 static void
-open_entry (const project_entry_t *entry, long command)
+open_entry (const WProjectTree *tree, long command)
 {
+    const project_entry_t *entry = g_sequence_get (tree->selected);
     struct stat st;
 
     if (mc_stat (entry->path, &st) != 0)
@@ -242,8 +243,10 @@ open_entry (const project_entry_t *entry, long command)
     {
         if (command == CK_View)
             view_file (entry->path, FALSE, use_internal_view);
-        else
-            edit_file_at_line (entry->path, command == CK_Enter || use_internal_edit, 1);
+        else if (command == CK_Enter)
+            edit_file_at_line (entry->path, TRUE, 1);
+        else if (!edit_with_launcher (entry->path, tree->root->path))
+            edit_file_at_line (entry->path, use_internal_edit, 1);
     }
 }
 
@@ -543,7 +546,7 @@ project_tree_command (WProjectTree *tree, long command)
         const project_entry_t *entry = g_sequence_get (tree->selected);
 
         if (!entry->directory)
-            open_entry (entry, command);
+            open_entry (tree, command);
         break;
     }
     case CK_Copy:
@@ -571,7 +574,7 @@ project_tree_command (WProjectTree *tree, long command)
         else if (entry->directory)
             toggle_entry (tree);
         else
-            open_entry (entry, command);
+            open_entry (tree, command);
         break;
     }
     case CK_Reread:

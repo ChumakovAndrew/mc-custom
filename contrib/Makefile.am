@@ -26,6 +26,7 @@ CLEANFILES = $(SCRIPTS_OUT)
 
 # Files processed by configure don't need to be here
 EXTRA_DIST = \
+	mc-open-file \
 	$(SCRIPTS_IN) \
 	$(noinst_DATA)
 

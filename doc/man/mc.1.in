@@ -1073,7 +1073,26 @@ viewer.
 .PP
 Press F4 to edit the highlighted file.  Press F14 (usually F14)
 to start the editor with a new, empty file.
-Currently they invoke the
+For a local regular file, F4 in a file listing or Project tree first checks
+.B local_editor_launcher
+in the [Midnight-Commander] section of the initialization file.
+Set this option to the absolute path of an executable script or program.
+MC passes the absolute file name as its only argument and runs it in the
+file's parent directory. MC passes the argument directly without a shell.
+.PP
+The launcher receives
+.B MC_PANEL_MODE
+(listing or project_tree) and
+.B MC_PANEL_ROOT
+(the listing directory or the root of the tree).
+.B MC_OTHER_DIR
+contains the directory of the other panel when it is a local file listing.
+The launcher should return promptly after handing the file to the editor.
+MC waits for the launcher and reports launch errors or a nonzero exit status.
+.PP
+When the setting is empty or absent, or the file is on a virtual file system,
+MC uses the normal edit action. This also applies to F14.
+The usual editors are the
 .B vi
 editor, or the editor specified in the
 .B EDITOR
