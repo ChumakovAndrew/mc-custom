@@ -697,7 +697,7 @@ editor_launcher_environment (const vfs_path_t *tree_root)
 }
 
 /* --------------------------------------------------------------------------------------------- */
-/** TRUE if the launcher handled F4, including errors. FALSE requests the usual edit action. */
+/** TRUE if the launcher handled the request, including launch errors. */
 
 gboolean
 edit_with_launcher (const vfs_path_t *path, const vfs_path_t *tree_root)
@@ -771,7 +771,7 @@ edit_cmd (const WPanel *panel)
         return;
 
     fname = vfs_path_from_str (fe->fname->str);
-    if (!edit_with_launcher (fname, NULL) && regex_command (fname, "Edit") == 0)
+    if (regex_command (fname, "Edit") == 0)
         do_edit (fname);
     vfs_path_free (fname, TRUE);
 }

@@ -33,6 +33,7 @@
 #include "lib/keybind.h"
 #include "lib/mcconfig.h"  // mc_config_t
 #include "lib/util.h"
+#include "lib/tty/key.h"
 #include "lib/widget.h"  // dialog_map, input_map, listbox_map, menu_map, radio_map
 
 #include "args.h"  // mc_args__keymap_file
@@ -40,6 +41,8 @@
 #include "keymap.h"
 
 /*** global variables ****************************************************************************/
+
+int editor_launcher_key;
 
 GArray *filemanager_keymap = NULL;
 GArray *filemanager_x_keymap = NULL;
@@ -104,6 +107,7 @@ static const global_keymap_ini_t default_filemanager_keymap[] = {
     { "UserMenu", "f2" },
     { "View", "f3" },
     { "Edit", "f4" },
+    { "PanelInfo", "alt-shift-i" },
     { "Copy", "f5" },
     { "Move", "f6" },
     { "MakeDir", "f7" },
@@ -178,7 +182,6 @@ static const global_keymap_ini_t default_filemanager_x_keymap[] = {
     { "LinkSymbolic", "s" },
     { "LinkSymbolicRelative", "v" },
     { "LinkSymbolicEdit", "ctrl-s" },
-    { "PanelInfo", "i" },
     { "PanelQuickView", "q" },
     { "HotListAdd", "h" },
 #ifdef ENABLE_BACKGROUND
@@ -922,6 +925,12 @@ keymap_load (gboolean load_from_file)
 
     if (mc_global_keymap != NULL)
     {
+        char *launcher_key;
+
+        launcher_key = mc_config_get_string (mc_global_keymap, "launcher", "Key", "i");
+        editor_launcher_key = tty_keyname_to_keycode (launcher_key, NULL);
+        g_free (launcher_key);
+
 #define LOAD_KEYMAP(s, km)                                                                         \
     km##_keymap = g_array_new (TRUE, FALSE, sizeof (global_keymap_t));                             \
     load_keymap_from_section (KEYMAP_SECTION_##s, km##_keymap, mc_global_keymap)

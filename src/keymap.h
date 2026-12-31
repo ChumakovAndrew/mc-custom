@@ -56,6 +56,8 @@ extern const global_keymap_t *diff_map;
 
 /*** declarations of public functions ************************************************************/
 
+extern int editor_launcher_key;
+
 void keymap_load (gboolean load_from_file);
 void keymap_free (void);
 

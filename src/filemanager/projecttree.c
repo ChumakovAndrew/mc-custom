@@ -245,7 +245,7 @@ open_entry (const WProjectTree *tree, long command)
             view_file (entry->path, FALSE, use_internal_view);
         else if (command == CK_Enter)
             edit_file_at_line (entry->path, TRUE, 1);
-        else if (!edit_with_launcher (entry->path, tree->root->path))
+        else
             edit_file_at_line (entry->path, use_internal_edit, 1);
     }
 }
@@ -640,6 +640,13 @@ project_tree_callback (Widget *w, Widget *sender, widget_msg_t msg, int parm, vo
     case MSG_UNFOCUS:
         return MSG_HANDLED;
     case MSG_KEY:
+        if (editor_launcher_key != 0 && parm == editor_launcher_key)
+        {
+            const project_entry_t *entry = g_sequence_get (tree->selected);
+
+            if (edit_with_launcher (entry->path, tree->root->path))
+                return MSG_HANDLED;
+        }
         return project_tree_command (tree, project_tree_lookup_key (w, parm));
     case MSG_ACTION:
         return project_tree_command (tree, parm);

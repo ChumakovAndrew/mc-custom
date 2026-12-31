@@ -3736,6 +3736,22 @@ panel_key (WPanel *panel, int key)
     if (command != CK_IgnoreKey)
         return panel_execute_cmd (panel, command);
 
+    if (editor_launcher_key != 0 && key == editor_launcher_key
+        && (!command_prompt || input_is_empty (cmdline)))
+    {
+        const file_entry_t *entry = panel_current_entry (panel);
+
+        if (entry != NULL)
+        {
+            vfs_path_t *path = vfs_path_from_str (entry->fname->str);
+            gboolean handled = edit_with_launcher (path, NULL);
+
+            vfs_path_free (path, TRUE);
+            if (handled)
+                return MSG_HANDLED;
+        }
+    }
+
     if (!command_prompt && key == '/')
     {
         start_search (panel);

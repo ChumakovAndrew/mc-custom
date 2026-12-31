@@ -1,7 +1,7 @@
-# Configure the F4 editor in Midnight Commander
+# Configure the file launcher in Midnight Commander
 
 Use the `local_editor_launcher` setting to open a highlighted local file with
-F4 from a file listing or the Project tree. You need a build of MC that
+`i` from a file listing or the Project tree. You need a build of MC that
 supports this setting.
 
 ## Use Neovim in Alacritty
@@ -20,7 +20,7 @@ must provide a private `XDG_RUNTIME_DIR` owned by your user.
 
 2. Quit MC. Add the printed line under the existing `[Midnight-Commander]`
    section in `${XDG_CONFIG_HOME:-$HOME/.config}/mc/ini`.
-3. Start MC, highlight a local regular file, and press F4. The first press
+3. Start MC, highlight a local regular file, and press `i`. The first press
    opens Neovim in Alacritty. Subsequent presses in either panel open the
    selected file in that same Neovim session. If MC keeps focus, switch to
    Alacritty with Alt+Tab. In Neovim, use `:ls` to list buffers and
@@ -34,8 +34,23 @@ MC passes the absolute path of the highlighted file as the sole argument
 and runs the launcher from the file's parent directory. MC waits for the
 launcher to exit, so a GUI launcher should hand the file off and return promptly.
 
-## Restore the default editor
+## Change the shortcuts
+
+Add or update these sections in `${XDG_CONFIG_HOME:-$HOME/.config}/mc/mc.keymap`
+and restart MC.
+
+```ini
+[launcher]
+Key = i
+
+[filemanager]
+PanelInfo = alt-shift-i
+```
+
+Set `Key` to a single key combination, or leave it empty to disable the
+launcher shortcut. F4 continues to run the standard Edit action.
+
+## Disable the launcher
 
 Quit MC, remove `local_editor_launcher` from the configuration file, and
-restart MC. F4 then uses the normal edit action. Files on virtual file systems
-and new files opened with F14 always use the normal edit action.
+restart MC.
