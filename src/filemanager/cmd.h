@@ -52,6 +52,8 @@ void view_raw_cmd (WPanel *panel);
 void view_filtered_cmd (const WPanel *panel);
 void edit_file_at_line (const vfs_path_t *what_vpath, gboolean internal, long start_line);
 gboolean edit_with_launcher (const vfs_path_t *path, const vfs_path_t *tree_root);
+gboolean open_selected_file (const vfs_path_t *path, const char *fname, mode_t mode);
+void edit_selected_file (const vfs_path_t *path);
 void edit_cmd (const WPanel *panel);
 void edit_cmd_new (void);
 #ifdef USE_INTERNAL_EDIT

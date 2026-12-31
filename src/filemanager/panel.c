@@ -67,7 +67,6 @@
 #include "dir.h"
 #include "boxes.h"
 #include "tree.h"
-#include "ext.h"     // regexp_command
 #include "layout.h"  // Most layout variables are here
 #include "cmd.h"
 #include "command.h"  // cmdline
@@ -2853,9 +2852,8 @@ static gboolean
 do_enter_on_file_entry (WPanel *panel, const file_entry_t *fe)
 {
     const char *fname = fe->fname->str;
-    GString *fname_quoted;
     vfs_path_t *full_name_vpath;
-    gboolean ok;
+    gboolean handled;
 
     /*
      * Directory or link to directory - change directory.
@@ -2873,53 +2871,9 @@ do_enter_on_file_entry (WPanel *panel, const file_entry_t *fe)
     }
 
     full_name_vpath = vfs_path_append_new (panel->cwd_vpath, fname, (char *) NULL);
-
-    // Try associated command
-    ok = regex_command (full_name_vpath, "Open") != 0;
+    handled = open_selected_file (full_name_vpath, fname, fe->st.st_mode);
     vfs_path_free (full_name_vpath, TRUE);
-    if (ok)
-        return TRUE;
-
-    // Check if the file is executable
-    full_name_vpath = vfs_path_append_new (panel->cwd_vpath, fname, (char *) NULL);
-    ok = (is_exe (fe->st.st_mode) && if_link_is_exe (full_name_vpath, fe));
-    vfs_path_free (full_name_vpath, TRUE);
-    if (!ok)
-        return FALSE;
-
-    if (confirm_execute
-        && query_dialog (PACKAGE_NAME, _ ("Do you really want to execute?"), D_NORMAL, 2,
-                         _ ("&Yes"), _ ("&No"))
-            != 0)
-        return TRUE;
-
-    if (!vfs_current_is_local ())
-    {
-        int ret;
-        vfs_path_t *tmp_vpath;
-
-        tmp_vpath = vfs_path_append_new (vfs_get_raw_current_dir (), fname, (char *) NULL);
-        ret = mc_setctl (tmp_vpath, VFS_SETCTL_RUN, NULL);
-        vfs_path_free (tmp_vpath, TRUE);
-        // We took action only if the dialog was shown or the execution was successful
-        return confirm_execute || (ret == 0);
-    }
-
-    fname_quoted = name_quote (fname, FALSE);
-    if (fname_quoted != NULL)
-    {
-        char *cmd;
-
-        cmd = g_strconcat ("." PATH_SEP_STR, fname_quoted->str, (char *) NULL);
-        g_string_free (fname_quoted, TRUE);
-
-        shell_execute (cmd, 0);
-        g_free (cmd);
-    }
-
-    mc_global.source_codepage = default_source_codepage;
-
-    return TRUE;
+    return handled;
 }
 
 /* --------------------------------------------------------------------------------------------- */

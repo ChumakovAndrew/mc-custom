@@ -930,7 +930,7 @@ Up and Down move the cursor. Left collapses an expanded directory or moves
 to the parent. Right expands a directory or selects its first visible child.
 For these four commands, keys unassigned in [tree] inherit their bindings
 from [panel]. Press Enter to expand or collapse
-a directory or to open a file in the internal editor. Press
+a directory or to open a file using the same rules as in File listing. Press
 .B \-
 or open the ../ entry to move the root to its parent and select the previous root.
 Rescan reloads the root directory. Choose File listing to return to the
@@ -943,7 +943,8 @@ destination, use Tab to switch panels, choose a directory and press Tab
 to return to the tree. Press F5 or F6 again to open the usual copy or
 move dialog. Both panels stay visible after confirmation or cancellation.
 .PP
-In the tree, F3 views a file and F4 edits it. F5 copies and F6 moves or
+In the tree, F3 views a file and F4 edits it using the File listing rules.
+F5 copies and F6 moves or
 renames the selected entry. The other panel supplies the default destination.
 A relative destination is resolved from the directory containing the entry.
 F7 creates a directory inside the selected directory or beside the selected

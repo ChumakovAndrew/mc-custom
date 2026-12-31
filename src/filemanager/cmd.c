@@ -760,6 +760,61 @@ edit_with_launcher (const vfs_path_t *path, const vfs_path_t *tree_root)
 
 /* --------------------------------------------------------------------------------------------- */
 
+gboolean
+open_selected_file (const vfs_path_t *path, const char *fname, mode_t mode)
+{
+    GString *fname_quoted;
+    struct stat target;
+
+    if (regex_command (path, "Open") != 0)
+        return TRUE;
+
+    if (!is_exe (mode)
+        || (S_ISLNK (mode) && mc_stat (path, &target) == 0 && !is_exe (target.st_mode)))
+        return FALSE;
+
+    if (confirm_execute
+        && query_dialog (PACKAGE_NAME, _ ("Do you really want to execute?"), D_NORMAL, 2,
+                         _ ("&Yes"), _ ("&No"))
+            != 0)
+        return TRUE;
+
+    if (!vfs_file_is_local (path))
+    {
+        int ret = mc_setctl (path, VFS_SETCTL_RUN, NULL);
+
+        return confirm_execute || ret == 0;
+    }
+
+    fname_quoted = name_quote (fname, FALSE);
+    if (fname_quoted != NULL)
+    {
+        char *cmd;
+
+        cmd = g_strconcat (g_path_is_absolute (fname) ? "" : "." PATH_SEP_STR,
+                           fname_quoted->str, (char *) NULL);
+        g_string_free (fname_quoted, TRUE);
+
+        shell_execute (cmd, 0);
+        g_free (cmd);
+    }
+
+    mc_global.source_codepage = default_source_codepage;
+
+    return TRUE;
+}
+
+/* --------------------------------------------------------------------------------------------- */
+
+void
+edit_selected_file (const vfs_path_t *path)
+{
+    if (regex_command (path, "Edit") == 0)
+        do_edit (path);
+}
+
+/* --------------------------------------------------------------------------------------------- */
+
 void
 edit_cmd (const WPanel *panel)
 {
@@ -771,8 +826,7 @@ edit_cmd (const WPanel *panel)
         return;
 
     fname = vfs_path_from_str (fe->fname->str);
-    if (regex_command (fname, "Edit") == 0)
-        do_edit (fname);
+    edit_selected_file (fname);
     vfs_path_free (fname, TRUE);
 }
 
