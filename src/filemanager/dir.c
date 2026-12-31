@@ -689,18 +689,6 @@ dir_list_load (dir_list *list, const vfs_path_t *vpath, GCompareFunc sort,
 
 /* --------------------------------------------------------------------------------------------- */
 
-gboolean
-if_link_is_exe (const vfs_path_t *full_name_vpath, const file_entry_t *file)
-{
-    struct stat b;
-
-    if (S_ISLNK (file->st.st_mode) && mc_stat (full_name_vpath, &b) == 0)
-        return is_exe (b.st_mode);
-
-    return TRUE;
-}
-
-/* --------------------------------------------------------------------------------------------- */
 /** If filter is null, then it is a match */
 
 gboolean

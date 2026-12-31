@@ -100,7 +100,6 @@ int sort_ctime (file_entry_t *a, file_entry_t *b);
 int sort_size (file_entry_t *a, file_entry_t *b);
 int sort_inode (file_entry_t *a, file_entry_t *b);
 
-gboolean if_link_is_exe (const vfs_path_t *full_name, const file_entry_t *file);
 
 void file_filter_clear (file_filter_t *filter);
 

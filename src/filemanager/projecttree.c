@@ -18,6 +18,7 @@
 #include "src/setup.h"
 #include "src/util.h"
 
+#include "cd.h"
 #include "cmd.h"
 #include "filemanager.h"
 #include "panel.h"
@@ -236,18 +237,44 @@ open_entry (const WProjectTree *tree, long command)
 {
     const project_entry_t *entry = g_sequence_get (tree->selected);
     struct stat st;
+    vfs_path_t *cwd, *parent;
 
     if (mc_stat (entry->path, &st) != 0)
-        file_error_message (_ ("Cannot stat \"%s\""), entry->name);
-    else if (S_ISREG (st.st_mode))
     {
-        if (command == CK_View)
-            view_file (entry->path, FALSE, use_internal_view);
-        else if (command == CK_Enter)
-            edit_file_at_line (entry->path, TRUE, 1);
-        else
-            edit_file_at_line (entry->path, use_internal_edit, 1);
+        file_error_message (_ ("Cannot stat \"%s\""), entry->name);
+        return;
     }
+    if (!S_ISREG (st.st_mode))
+        return;
+
+    cwd = vfs_path_clone (vfs_get_raw_current_dir ());
+    parent = vfs_path_append_new (entry->path, "..", (char *) NULL);
+    if (mc_chdir (parent) == 0)
+    {
+        switch (command)
+        {
+        case CK_View:
+            view_file (entry->path, FALSE, use_internal_view);
+            repaint_screen ();
+            break;
+        case CK_Enter:
+            open_selected_file (entry->path, vfs_path_get_last_path_str (entry->path),
+                                st.st_mode);
+            break;
+        case CK_Edit:
+            edit_selected_file (entry->path);
+            break;
+        default:
+            break;
+        }
+
+        mc_chdir (cwd);
+    }
+    else
+        cd_error_message (vfs_path_as_str (parent));
+
+    vfs_path_free (parent, TRUE);
+    vfs_path_free (cwd, TRUE);
 }
 
 static void
