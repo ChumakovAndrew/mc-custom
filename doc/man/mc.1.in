@@ -1073,7 +1073,11 @@ viewer.
 .PP
 Press F4 to edit the highlighted file.  Press F14 (usually F14)
 to start the editor with a new, empty file.
-For a local regular file, F4 in a file listing or Project tree first checks
+.PP
+.B Open with the configured launcher (i)
+.PP
+In a file listing or Project tree, press i to open the highlighted local
+regular file with the executable configured by
 .B local_editor_launcher
 in the [Midnight-Commander] section of the initialization file.
 Set this option to the absolute path of an executable script or program.
@@ -1090,8 +1094,11 @@ contains the directory of the other panel when it is a local file listing.
 The launcher should return promptly after handing the file to the editor.
 MC waits for the launcher and reports launch errors or a nonzero exit status.
 .PP
-When the setting is empty or absent, or the file is on a virtual file system,
-MC uses the normal edit action. This also applies to F14.
+The key keeps its usual behavior when no launcher is configured or the
+selection is ineligible. Set Key in the [launcher] section of mc.keymap
+to change the launcher shortcut, or leave Key empty to disable it.
+F4 and F14 use the normal edit action.
+.PP
 The usual editors are the
 .B vi
 editor, or the editor specified in the
